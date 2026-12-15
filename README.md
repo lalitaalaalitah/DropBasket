@@ -6,7 +6,7 @@
 * **Author:** [lalitaalaalitah](https://github.com/lalitaalaalitah)
 * **Website:** [https://www.lalitaalaalitah.com](https://www.lalitaalaalitah.com)
 * **GitHub Profile:** [https://github.com/lalitaalaalitah](https://github.com/lalitaalaalitah)
-* **Version:** `1.4.0`
+* **Version:** `2.0.0`
 
 ---
 
@@ -75,6 +75,10 @@ Styled with the official **Catppuccin Mocha** colorway:
 - **📦 Drag All or Individual Items:**
   - Drag individual files out to any destination.
   - Drag **all files at once** using the `📦 Drag All` button.
+- **📸 Automatic Screenshot Integration:**
+  - Watches your macOS screenshot directory (`com.apple.screencapture location`, defaulting to `~/Desktop`) for new screenshots and screen recordings.
+  - Automatically adds new captures to DropBasket and pops the basket open near your cursor.
+  - One-click **Move to Predefined Folder** (`📁 → <Folder>`, default `~/Pictures/Screenshots`, configurable via Menu Bar) or **Move to Trash** (`🗑`) per item or for the entire basket.
 - **👁️ Quick Look Preview:**
   - Highlight any item and press `Space` (or click `👁`) for native macOS Quick Look previews.
   - "Reveal in Finder" (`↗`) button.
