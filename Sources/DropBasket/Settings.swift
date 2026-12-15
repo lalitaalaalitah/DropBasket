@@ -60,6 +60,8 @@ public final class AppSettings: @unchecked Sendable {
         static let soundEffects = "db_sound_effects"
         static let autoHideEmpty = "db_auto_hide_empty"
         static let autoHideDelay = "db_auto_hide_delay"
+        static let watchScreenshots = "db_watch_screenshots"
+        static let screenshotDestinationDir = "db_screenshot_dest_dir"
     }
 
     public var sensitivity: ShakeSensitivity {
@@ -119,6 +121,33 @@ public final class AppSettings: @unchecked Sendable {
         set {
             defaults.set(newValue, forKey: Keys.autoHideDelay)
         }
+    }
+
+    public var watchScreenshots: Bool {
+        get {
+            defaults.object(forKey: Keys.watchScreenshots) == nil ? true : defaults.bool(forKey: Keys.watchScreenshots)
+        }
+        set {
+            defaults.set(newValue, forKey: Keys.watchScreenshots)
+        }
+    }
+
+    public var screenshotDestinationDir: String {
+        get {
+            if let val = defaults.string(forKey: Keys.screenshotDestinationDir), !val.isEmpty {
+                return val
+            }
+            return FileManager.default.homeDirectoryForCurrentUser
+                .appendingPathComponent("Pictures/Screenshots", isDirectory: true).path
+        }
+        set {
+            defaults.set(newValue, forKey: Keys.screenshotDestinationDir)
+        }
+    }
+
+    public var screenshotDestinationURL: URL {
+        let expanded = (screenshotDestinationDir as NSString).expandingTildeInPath
+        return URL(fileURLWithPath: expanded, isDirectory: true)
     }
 
     private init() {}

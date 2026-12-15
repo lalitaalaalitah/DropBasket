@@ -17,7 +17,7 @@
       packages = forAllSystems ({ pkgs, system }: rec {
         dropbasket = pkgs.stdenv.mkDerivation rec {
           pname = "dropbasket";
-          version = "1.4.0";
+          version = "2.0.0";
           src = ./.;
 
           nativeBuildInputs = [
@@ -30,14 +30,18 @@
           ];
 
           dontStrip = true;
+          NIX_CC_WRAPPER_SUPPRESS_TARGET_WARNING = "1";
+          MACOSX_DEPLOYMENT_TARGET = "13.0";
 
           buildPhase = ''
             runHook preBuild
             export HOME=$(mktemp -d)
-            mkdir -p "$HOME/Library/Caches"
-            mkdir -p "$HOME/Library/org.swift.swiftpm/configuration"
-            mkdir -p "$HOME/Library/org.swift.swiftpm/security"
-            swift build -c release --disable-sandbox
+            SWIFTPM_TMP="$HOME/swiftpm"
+            mkdir -p "$SWIFTPM_TMP/config" "$SWIFTPM_TMP/security" "$SWIFTPM_TMP/cache"
+            swift build -c release --disable-sandbox \
+              --config-path "$SWIFTPM_TMP/config" \
+              --security-path "$SWIFTPM_TMP/security" \
+              --cache-path "$SWIFTPM_TMP/cache"
             runHook postBuild
           '';
 
@@ -47,7 +51,11 @@
             mkdir -p $out/Applications/DropBasket.app/Contents/Resources
             mkdir -p $out/bin
 
-            BIN_PATH="$(swift build -c release --show-bin-path)/DropBasket"
+            SWIFTPM_TMP="$HOME/swiftpm"
+            BIN_PATH="$(swift build -c release --show-bin-path \
+              --config-path "$SWIFTPM_TMP/config" \
+              --security-path "$SWIFTPM_TMP/security" \
+              --cache-path "$SWIFTPM_TMP/cache")/DropBasket"
             cp "$BIN_PATH" $out/Applications/DropBasket.app/Contents/MacOS/DropBasket
             chmod +x $out/Applications/DropBasket.app/Contents/MacOS/DropBasket
 

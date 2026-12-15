@@ -26,6 +26,9 @@ public class AppDelegate: NSObject, NSApplicationDelegate {
         // Setup Event Tap for mouse shake detection
         setupEventTap()
 
+        // Setup Screenshot Watcher
+        setupScreenshotWatcher()
+
         // Setup Menu Bar Icon
         MenuBarController.shared.setup()
 
@@ -39,6 +42,7 @@ public class AppDelegate: NSObject, NSApplicationDelegate {
 
     public func applicationWillTerminate(_ notification: Notification) {
         EventTapManager.shared.stop()
+        ScreenshotWatcher.shared.stop()
         IPCService.shared.stopServer()
     }
 
@@ -66,5 +70,19 @@ public class AppDelegate: NSObject, NSApplicationDelegate {
         if !success {
             print("[\(Metadata.appName)] Failed to start event tap. Please grant Accessibility permissions in System Settings.")
         }
+    }
+
+    private func setupScreenshotWatcher() {
+        ScreenshotWatcher.shared.onScreenshotDetected = { url in
+            let added = BasketModel.shared.add(urls: [url], isMove: true)
+            if added > 0 {
+                let mouseLoc = NSEvent.mouseLocation
+                let primaryHeight = NSScreen.screens.first?.frame.height ?? 1080
+                let cgPoint = CGPoint(x: mouseLoc.x, y: primaryHeight - mouseLoc.y)
+                BasketPanel.shared.showNear(cursorPoint: cgPoint)
+                MenuBarController.shared.rebuildMenu()
+            }
+        }
+        ScreenshotWatcher.shared.start()
     }
 }

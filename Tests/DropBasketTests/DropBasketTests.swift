@@ -33,9 +33,9 @@ final class MockShakeDelegate: ShakeDetectorDelegate, @unchecked Sendable {
         #expect(Metadata.author == "lalitaalaalitah")
         #expect(Metadata.website == "https://www.lalitaalaalitah.com")
         #expect(Metadata.github == "https://github.com/lalitaalaalitah")
-        #expect(Metadata.appVersion == "1.4.0")
+        #expect(Metadata.appVersion == "2.0.0")
         #expect(Metadata.bundleIdentifier == "com.lalitaalaalitah.DropBasket")
-        #expect(CLI.__version__ == "1.4.0")
+        #expect(CLI.__version__ == "2.0.0")
     }
 
     @Test func testCatppuccinMochaPalette() {
@@ -288,5 +288,67 @@ final class MockShakeDelegate: ShakeDetectorDelegate, @unchecked Sendable {
         customPb.writeObjects([fileUrl as NSURL])
 
         #expect(manager.hasFileContent(in: customPb) == true)
+    }
+}
+
+@Suite struct DragAllAndScreenshotTests {
+    @Test @MainActor func testDraggableAllButtonProperties() {
+        let btn = DraggableAllButton(title: "📦 Drag All")
+        #expect(btn.isFlipped == true)
+        #expect(btn.mouseDownCanMoveWindow == false)
+        #expect(btn.intrinsicContentSize.height == 26)
+        #expect(btn.intrinsicContentSize.width > 40)
+    }
+
+    @Test @MainActor func testBasketItemRowPreventsWindowDrag() {
+        let tempDir = FileManager.default.temporaryDirectory
+        let sample = tempDir.appendingPathComponent("DragRowTest.txt")
+        try? "Test".write(to: sample, atomically: true, encoding: .utf8)
+
+        let item = BasketItem(url: sample, isMove: false)
+        let row = BasketItemRowView(item: item)
+        #expect(row.mouseDownCanMoveWindow == false)
+
+        try? FileManager.default.removeItem(at: sample)
+    }
+
+    @Test @MainActor func testScreenshotFilenameMatching() {
+        #expect(ScreenshotWatcher.isScreenshotFilename("Screenshot 2026-12-16 at 03.18.43.png") == true)
+        #expect(ScreenshotWatcher.isScreenshotFilename("Screen Shot 2026-12-16 at 03.18.43.jpg") == true)
+        #expect(ScreenshotWatcher.isScreenshotFilename("Screen Recording 2026-12-16.mov") == true)
+        #expect(ScreenshotWatcher.isScreenshotFilename("MyCapture_01.png", customPrefix: "MyCapture") == true)
+
+        #expect(ScreenshotWatcher.isScreenshotFilename(".Screenshot 2026-12-16.png") == false)
+        #expect(ScreenshotWatcher.isScreenshotFilename("Screenshot notes.txt") == false)
+        #expect(ScreenshotWatcher.isScreenshotFilename("RandomImage.png") == false)
+    }
+
+    @Test @MainActor func testMoveToPredefinedDir() throws {
+        let model = BasketModel.shared
+        model.clear()
+
+        let tempRoot = FileManager.default.temporaryDirectory.appendingPathComponent("DropBasketPredefTest_\(UUID().uuidString)")
+        let srcDir = tempRoot.appendingPathComponent("src")
+        let destDir = tempRoot.appendingPathComponent("dest")
+        try FileManager.default.createDirectory(at: srcDir, withIntermediateDirectories: true)
+
+        let shot = srcDir.appendingPathComponent("Screenshot 2026-12-16 at 03.20.00.png")
+        try "PNG".write(to: shot, atomically: true, encoding: .utf8)
+
+        let prevDest = AppSettings.shared.screenshotDestinationDir
+        AppSettings.shared.screenshotDestinationDir = destDir.path
+        defer {
+            AppSettings.shared.screenshotDestinationDir = prevDest
+            model.clear()
+            try? FileManager.default.removeItem(at: tempRoot)
+        }
+
+        model.add(urls: [shot], isMove: true)
+        let moved = try model.moveToPredefinedDir()
+
+        #expect(moved.count == 1)
+        #expect(model.isEmpty)
+        #expect(FileManager.default.fileExists(atPath: destDir.appendingPathComponent("Screenshot 2026-12-16 at 03.20.00.png").path))
+        #expect(!FileManager.default.fileExists(atPath: shot.path))
     }
 }

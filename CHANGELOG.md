@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-16
+
+### Added
+- **Screenshot Integration (`ScreenshotWatcher.swift`)**: Automatically watches the macOS screenshot directory (`com.apple.screencapture location` or `~/Desktop`) for new screenshots/screen recordings and adds them directly to DropBasket.
+- **One-Click Move to Predefined Folder & Trash Actions**: Added `📁 → <Folder>` footer button and Menu Bar actions to move basket items directly to a configurable predefined folder (default `~/Pictures/Screenshots`), plus per-item `🗑` and footer `🗑` buttons to move files to macOS Trash.
+
+### Fixed
+- **Drag All Button (`DraggableAllButton`)**: Replaced `NSButton` subclassing (whose `NSButtonCell` modal tracking loop swallowed `mouseDragged` events) with a custom `FlippedView` (`NSView` + `NSDraggingSource`) and disabled `mouseDownCanMoveWindow` on draggable views so dragging all items at once works reliably.
+- **Nix Build Warnings**: Configured `--config-path`, `--security-path`, and `--cache-path` in `default.nix` and `flake.nix` (eliminating `/var/empty/Library/org.swift.swiftpm` warnings) and set `NIX_CC_WRAPPER_SUPPRESS_TARGET_WARNING=1` and `MACOSX_DEPLOYMENT_TARGET=13.0` to suppress `cc-wrapper` multi-target warnings.
+
 ## [1.4.0] - 2026-11-27
 
 ### Fixed

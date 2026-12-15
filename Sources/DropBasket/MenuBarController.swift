@@ -144,7 +144,39 @@ public class MenuBarController: NSObject {
         sensItem.submenu = sensMenu
         menu.addItem(sensItem)
 
-        // 7. Sound Effects Toggle
+        // 7. Screenshot Watch Submenu
+        let ssMenu = NSMenu()
+        let watchToggle = NSMenuItem(title: "Watch for New Screenshots", action: #selector(toggleWatchScreenshots), keyEquivalent: "")
+        watchToggle.target = self
+        watchToggle.state = AppSettings.shared.watchScreenshots ? .on : .off
+        ssMenu.addItem(watchToggle)
+
+        let destURL = AppSettings.shared.screenshotDestinationURL
+        let setDestItem = NSMenuItem(title: "Set Predefined Folder (\(destURL.lastPathComponent))...", action: #selector(chooseScreenshotDestination), keyEquivalent: "")
+        setDestItem.target = self
+        ssMenu.addItem(setDestItem)
+
+        let openDestItem = NSMenuItem(title: "Open Predefined Folder", action: #selector(openScreenshotDestination), keyEquivalent: "")
+        openDestItem.target = self
+        ssMenu.addItem(openDestItem)
+
+        ssMenu.addItem(NSMenuItem.separator())
+
+        let movePredefItem = NSMenuItem(title: "Move Basket to \(destURL.lastPathComponent)", action: #selector(moveBasketToPredefined), keyEquivalent: "")
+        movePredefItem.target = self
+        movePredefItem.isEnabled = count > 0
+        ssMenu.addItem(movePredefItem)
+
+        let trashBasketItem = NSMenuItem(title: "Move Basket Files to Trash", action: #selector(trashBasketFiles), keyEquivalent: "")
+        trashBasketItem.target = self
+        trashBasketItem.isEnabled = count > 0
+        ssMenu.addItem(trashBasketItem)
+
+        let ssItem = NSMenuItem(title: "📸 Screenshot Watch", action: nil, keyEquivalent: "")
+        ssItem.submenu = ssMenu
+        menu.addItem(ssItem)
+
+        // 8. Sound Effects Toggle
         let soundToggle = NSMenuItem(title: "Sound Effects", action: #selector(toggleSound), keyEquivalent: "")
         soundToggle.target = self
         soundToggle.state = AppSettings.shared.soundEffects ? .on : .off
@@ -214,6 +246,49 @@ public class MenuBarController: NSObject {
 
     @objc private func toggleSound() {
         AppSettings.shared.soundEffects.toggle()
+        rebuildMenu()
+    }
+
+    @objc private func toggleWatchScreenshots() {
+        AppSettings.shared.watchScreenshots.toggle()
+        if AppSettings.shared.watchScreenshots {
+            ScreenshotWatcher.shared.start()
+        } else {
+            ScreenshotWatcher.shared.stop()
+        }
+        rebuildMenu()
+    }
+
+    @objc private func chooseScreenshotDestination() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Select Folder"
+        panel.message = "Choose predefined folder for screenshots and basket files:"
+        panel.directoryURL = AppSettings.shared.screenshotDestinationURL
+
+        if panel.runModal() == .OK, let url = panel.url {
+            AppSettings.shared.screenshotDestinationDir = url.path
+            rebuildMenu()
+            NotificationCenter.default.post(name: .basketModelDidUpdate, object: BasketModel.shared)
+        }
+    }
+
+    @objc private func openScreenshotDestination() {
+        let url = AppSettings.shared.screenshotDestinationURL
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        NSWorkspace.shared.open(url)
+    }
+
+    @objc private func moveBasketToPredefined() {
+        _ = try? BasketModel.shared.moveToPredefinedDir()
+        rebuildMenu()
+    }
+
+    @objc private func trashBasketFiles() {
+        _ = try? BasketModel.shared.trashAll()
         rebuildMenu()
     }
 

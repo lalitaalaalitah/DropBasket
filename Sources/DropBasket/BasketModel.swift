@@ -241,4 +241,32 @@ public class BasketModel {
         }
         return movedURLs
     }
+
+    public func moveToPredefinedDir() throws -> [URL] {
+        let dest = AppSettings.shared.screenshotDestinationURL
+        try FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
+        return try moveTo(destinationFolder: dest)
+    }
+
+    public func trash(item: BasketItem) throws {
+        try FileManager.default.trashItem(at: item.url, resultingItemURL: nil)
+        items.removeAll(where: { $0.id == item.id })
+        if AppSettings.shared.soundEffects {
+            NSSound(named: "Basso")?.play()
+        }
+        delegate?.basketDidUpdate(self)
+        NotificationCenter.default.post(name: .basketModelDidUpdate, object: self)
+    }
+
+    @discardableResult
+    public func trashAll() throws -> Int {
+        guard !items.isEmpty else { return 0 }
+        var count = 0
+        for item in items {
+            try FileManager.default.trashItem(at: item.url, resultingItemURL: nil)
+            count += 1
+        }
+        clear()
+        return count
+    }
 }

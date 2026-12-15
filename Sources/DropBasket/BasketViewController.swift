@@ -185,7 +185,9 @@ public class BasketViewController: NSViewController, BasketModelDelegate {
     // Footer views
     private let footerView = FlippedView()
     private let modeButton = NSButton()
+    private let movePredefinedButton = NSButton()
     private let moveToButton = NSButton()
+    private let trashAllButton = NSButton()
     private let clearButton = NSButton()
     private let hintLabel = NSTextField(labelWithString: "")
 
@@ -254,8 +256,13 @@ public class BasketViewController: NSViewController, BasketModelDelegate {
             return self?.model.items ?? []
         }
         dragAllButton.onDragSessionEnded = { [weak self] op in
+            guard op != [] else { return }
             if AppSettings.shared.defaultActionIsMove || op == .move {
                 self?.model.clear()
+            } else if let items = self?.model.items {
+                for item in items where item.isMoveOperation {
+                    self?.model.remove(item: item)
+                }
             }
         }
         dragAllButton.translatesAutoresizingMaskIntoConstraints = false
@@ -446,8 +453,16 @@ public class BasketViewController: NSViewController, BasketModelDelegate {
         modeButton.translatesAutoresizingMaskIntoConstraints = false
         footerView.addSubview(modeButton)
 
+        setupFooterAction(movePredefinedButton, title: "", color: Catppuccin.green, action: #selector(movePredefinedClicked))
+        updateMovePredefinedButtonTitle()
+        footerView.addSubview(movePredefinedButton)
+
         setupFooterAction(moveToButton, title: "Move to...", color: Catppuccin.blue, action: #selector(moveClicked))
         footerView.addSubview(moveToButton)
+
+        setupFooterAction(trashAllButton, title: "🗑", color: Catppuccin.peach, action: #selector(trashAllClicked))
+        trashAllButton.toolTip = "Move all basket files to Trash"
+        footerView.addSubview(trashAllButton)
 
         setupFooterAction(clearButton, title: "Clear", color: Catppuccin.red, action: #selector(clearClicked))
         footerView.addSubview(clearButton)
@@ -468,9 +483,18 @@ public class BasketViewController: NSViewController, BasketModelDelegate {
             modeButton.topAnchor.constraint(equalTo: footerView.topAnchor),
             modeButton.heightAnchor.constraint(equalToConstant: 24),
 
-            moveToButton.leadingAnchor.constraint(equalTo: modeButton.trailingAnchor, constant: 8),
+            movePredefinedButton.leadingAnchor.constraint(equalTo: modeButton.trailingAnchor, constant: 6),
+            movePredefinedButton.topAnchor.constraint(equalTo: footerView.topAnchor),
+            movePredefinedButton.heightAnchor.constraint(equalToConstant: 24),
+
+            moveToButton.leadingAnchor.constraint(equalTo: movePredefinedButton.trailingAnchor, constant: 6),
             moveToButton.topAnchor.constraint(equalTo: footerView.topAnchor),
             moveToButton.heightAnchor.constraint(equalToConstant: 24),
+
+            trashAllButton.trailingAnchor.constraint(equalTo: clearButton.leadingAnchor, constant: -6),
+            trashAllButton.topAnchor.constraint(equalTo: footerView.topAnchor),
+            trashAllButton.widthAnchor.constraint(equalToConstant: 28),
+            trashAllButton.heightAnchor.constraint(equalToConstant: 24),
 
             clearButton.trailingAnchor.constraint(equalTo: footerView.trailingAnchor),
             clearButton.topAnchor.constraint(equalTo: footerView.topAnchor),
@@ -554,7 +578,9 @@ public class BasketViewController: NSViewController, BasketModelDelegate {
             populatedView.isHidden = true
             dragAllButton.isHidden = true
             copyButton.isHidden = true
+            movePredefinedButton.isEnabled = false
             moveToButton.isEnabled = false
+            trashAllButton.isEnabled = false
             clearButton.isEnabled = false
 
             emptyTitleLabel.stringValue = "Drop Files Here"
@@ -580,8 +606,11 @@ public class BasketViewController: NSViewController, BasketModelDelegate {
             populatedView.isHidden = false
             dragAllButton.isHidden = false
             copyButton.isHidden = false
+            movePredefinedButton.isEnabled = true
             moveToButton.isEnabled = true
+            trashAllButton.isEnabled = true
             clearButton.isEnabled = true
+            updateMovePredefinedButtonTitle()
 
             // Rebuild items stack
             for subview in itemsStackView.arrangedSubviews {
@@ -595,6 +624,16 @@ public class BasketViewController: NSViewController, BasketModelDelegate {
                 row.heightAnchor.constraint(equalToConstant: 74).isActive = true
                 row.onRemove = { [weak self] in
                     self?.model.remove(item: item)
+                }
+                row.onTrash = { [weak self] in
+                    do {
+                        try self?.model.trash(item: item)
+                    } catch {
+                        let alert = NSAlert()
+                        alert.messageText = "Failed to move file to Trash"
+                        alert.informativeText = error.localizedDescription
+                        alert.runModal()
+                    }
                 }
                 row.onReveal = {
                     FinderHelper.shared.revealInFinder(url: item.url)
@@ -615,6 +654,21 @@ public class BasketViewController: NSViewController, BasketModelDelegate {
             itemsStackView.layoutSubtreeIfNeeded()
             scrollView.layoutSubtreeIfNeeded()
         }
+    }
+
+    private func updateMovePredefinedButtonTitle() {
+        let dest = AppSettings.shared.screenshotDestinationURL
+        let folderName = dest.lastPathComponent
+        let shortName = folderName.count > 12 ? String(folderName.prefix(11)) + "…" : folderName
+        let attr = NSAttributedString(
+            string: " 📁 → \(shortName) ",
+            attributes: [
+                .foregroundColor: Catppuccin.green,
+                .font: NSFont.systemFont(ofSize: 11, weight: .semibold)
+            ]
+        )
+        movePredefinedButton.attributedTitle = attr
+        movePredefinedButton.toolTip = "Move all files to predefined folder: \(dest.path)"
     }
 
     private func updateModeButtonTitle() {
@@ -645,6 +699,28 @@ public class BasketViewController: NSViewController, BasketModelDelegate {
 
     @objc private func clearClicked() {
         model.clear()
+    }
+
+    @objc private func movePredefinedClicked() {
+        do {
+            _ = try model.moveToPredefinedDir()
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = "Failed to move files to predefined folder"
+            alert.informativeText = error.localizedDescription
+            alert.runModal()
+        }
+    }
+
+    @objc private func trashAllClicked() {
+        do {
+            _ = try model.trashAll()
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = "Failed to move files to Trash"
+            alert.informativeText = error.localizedDescription
+            alert.runModal()
+        }
     }
 
     @objc private func modeToggleClicked() {

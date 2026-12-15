@@ -23,29 +23,39 @@ open class FlippedClipView: NSClipView {
 // MARK: - Draggable Button (for "Drag All")
 
 @MainActor
-public class DraggableAllButton: NSButton, NSDraggingSource {
+public class DraggableAllButton: FlippedView, NSDraggingSource {
     public var itemsProvider: (() -> [BasketItem])?
     public var onDragSessionEnded: ((NSDragOperation) -> Void)?
 
+    private let titleLabel = NSTextField(labelWithString: "")
     private var mouseDownLocation: NSPoint?
+
+    public override var mouseDownCanMoveWindow: Bool { return false }
+
+    public override var intrinsicContentSize: NSSize {
+        let labelSize = titleLabel.intrinsicContentSize
+        return NSSize(width: labelSize.width + 18, height: 26)
+    }
 
     public init(title: String) {
         super.init(frame: .zero)
-        self.title = title
-        self.bezelStyle = .inline
-        self.isBordered = false
         self.wantsLayer = true
         self.layer?.cornerRadius = 6
         self.layer?.backgroundColor = Catppuccin.blue.cgColor
 
-        let attrTitle = NSAttributedString(
-            string: title,
-            attributes: [
-                .foregroundColor: Catppuccin.crust,
-                .font: NSFont.systemFont(ofSize: 11, weight: .bold)
-            ]
-        )
-        self.attributedTitle = attrTitle
+        titleLabel.stringValue = title
+        titleLabel.textColor = Catppuccin.crust
+        titleLabel.font = NSFont.systemFont(ofSize: 11, weight: .bold)
+        titleLabel.alignment = .center
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(titleLabel)
+
+        NSLayoutConstraint.activate([
+            titleLabel.centerXAnchor.constraint(equalTo: centerXAnchor),
+            titleLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
+            titleLabel.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 8),
+            titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -8),
+        ])
     }
 
     required init?(coder: NSCoder) {
@@ -54,30 +64,34 @@ public class DraggableAllButton: NSButton, NSDraggingSource {
 
     public override func mouseDown(with event: NSEvent) {
         mouseDownLocation = event.locationInWindow
-        super.mouseDown(with: event)
+        alphaValue = 0.85
+    }
+
+    public override func mouseUp(with event: NSEvent) {
+        mouseDownLocation = nil
+        alphaValue = 1.0
     }
 
     public override func mouseDragged(with event: NSEvent) {
-        guard let down = mouseDownLocation else {
-            super.mouseDragged(with: event)
-            return
-        }
+        guard let down = mouseDownLocation else { return }
         let current = event.locationInWindow
         let dist = hypot(current.x - down.x, current.y - down.y)
-        if dist > 4.0 {
+        if dist > 3.0 {
+            mouseDownLocation = nil
+            alphaValue = 1.0
             startDragAllSession(with: event)
-        } else {
-            super.mouseDragged(with: event)
         }
     }
 
     private func startDragAllSession(with event: NSEvent) {
         guard let items = itemsProvider?(), !items.isEmpty else { return }
 
+        let localPoint = convert(event.locationInWindow, from: nil)
         var draggingItems: [NSDraggingItem] = []
         for (index, item) in items.enumerated() {
             let dragItem = NSDraggingItem(pasteboardWriter: item.url as NSURL)
-            let frame = NSRect(x: CGFloat(index * 6), y: 0, width: 38, height: 38)
+            let offset = CGFloat(min(index, 6) * 4)
+            let frame = NSRect(x: localPoint.x - 19 + offset, y: localPoint.y - 19 + offset, width: 38, height: 38)
             dragItem.setDraggingFrame(frame, contents: item.icon)
             draggingItems.append(dragItem)
         }
@@ -104,10 +118,13 @@ public class DraggableAllButton: NSButton, NSDraggingSource {
 public class BasketItemRowView: FlippedView, NSDraggingSource {
     public let item: BasketItem
     public var onRemove: (() -> Void)?
+    public var onTrash: (() -> Void)?
     public var onReveal: (() -> Void)?
     public var onPreview: (() -> Void)?
     public var onToggleMove: (() -> Void)?
     public var onDragSessionEnded: ((NSDragOperation) -> Void)?
+
+    public override var mouseDownCanMoveWindow: Bool { return false }
 
     public override var intrinsicContentSize: NSSize {
         return NSSize(width: NSView.noIntrinsicMetric, height: 74)
@@ -122,6 +139,7 @@ public class BasketItemRowView: FlippedView, NSDraggingSource {
 
     private let previewBtn = NSButton()
     private let revealBtn = NSButton()
+    private let trashBtn = NSButton()
     private let removeBtn = NSButton()
     private var trackingAreaRef: NSTrackingArea?
     private var mouseDownPoint: NSPoint?
@@ -201,9 +219,10 @@ public class BasketItemRowView: FlippedView, NSDraggingSource {
         // Action buttons
         setupActionButton(previewBtn, title: "👁", tooltip: "Quick Look preview (Space)", color: Catppuccin.lavender, action: #selector(previewClicked))
         setupActionButton(revealBtn, title: "↗", tooltip: "Reveal in Finder", color: Catppuccin.sky, action: #selector(revealClicked))
+        setupActionButton(trashBtn, title: "🗑", tooltip: "Move file to Trash", color: Catppuccin.peach, action: #selector(trashClicked))
         setupActionButton(removeBtn, title: "✕", tooltip: "Remove from Basket", color: Catppuccin.red, action: #selector(removeClicked))
 
-        let btnStack = NSStackView(views: [previewBtn, revealBtn, removeBtn])
+        let btnStack = NSStackView(views: [previewBtn, revealBtn, trashBtn, removeBtn])
         btnStack.orientation = .horizontal
         btnStack.spacing = 4
         btnStack.translatesAutoresizingMaskIntoConstraints = false
@@ -236,7 +255,7 @@ public class BasketItemRowView: FlippedView, NSDraggingSource {
 
             btnStack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
             btnStack.centerYAnchor.constraint(equalTo: centerYAnchor),
-            btnStack.widthAnchor.constraint(equalToConstant: 80),
+            btnStack.widthAnchor.constraint(equalToConstant: 108),
             btnStack.heightAnchor.constraint(equalToConstant: 26),
         ])
     }
@@ -311,6 +330,10 @@ public class BasketItemRowView: FlippedView, NSDraggingSource {
 
     @objc private func revealClicked() {
         onReveal?()
+    }
+
+    @objc private func trashClicked() {
+        onTrash?()
     }
 
     @objc private func removeClicked() {
